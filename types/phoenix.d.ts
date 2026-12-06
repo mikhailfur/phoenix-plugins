@@ -1,4 +1,5 @@
-// Source: Sunbird crates/runtime/phoenix.d.ts (EUPL-1.2).
+// Source: Sunbird crates/runtime/phoenix.d.ts
+// Copyright Sunbird contributors, EUPL-1.2.
 // Kept here only for TypeScript checking; it is not part of the bundled plugins.
 
 // Types for the `phoenix` object every plugin bundle receives.

@@ -288,6 +288,7 @@
       const user = names.get(id);
       return user ? memberName(void 0, user) : id;
     };
+    const people = (ids) => ids.length ? `${ids.slice(0, 200).map(person).join(", ")}${ids.length > 200 ? `, +${ids.length - 200} more` : ""}` : "None cached.";
     const roles = roleList(bundle.guild.roles);
     const everyone = roles.find((role) => role.id === guildId);
     const realRoles = roles.filter((role) => role.id !== guildId);
@@ -351,12 +352,12 @@ ${overview}`);
       {
         type: "text",
         title: `Friends in this server (${relationships.friends.length})`,
-        text: relationships.friends.map(person).join(", ") || "None cached."
+        text: people(relationships.friends)
       },
       {
         type: "text",
         title: `Blocked users in this server (${relationships.blocked.length})`,
-        text: relationships.blocked.map(person).join(", ") || "None cached."
+        text: people(relationships.blocked)
       },
       {
         type: "text",

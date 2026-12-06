@@ -60,6 +60,10 @@ export function createPhoenix(options = {}) {
             ui.accountButtons.push(opts);
             return remover(() => ui.accountButtons.splice(ui.accountButtons.indexOf(opts), 1));
         },
+        addShortcut(opts) {
+            ui.shortcuts.push(opts);
+            return remover(() => ui.shortcuts.splice(ui.shortcuts.indexOf(opts), 1));
+        },
         addMessageAccessory(opts) {
             const entry = { ...opts, updates: [] };
             ui.accessories.push(entry);
@@ -166,13 +170,6 @@ export function createPhoenix(options = {}) {
         dispatch() {
             return true;
         },
-        addShortcut: undefined,
-    };
-    // Restore addShortcut after the object literal keeps an explicit undefined
-    // above only to make the method list visible.
-    ui.addShortcut = (opts) => {
-        ui.shortcuts.push(opts);
-        return remover(() => ui.shortcuts.splice(ui.shortcuts.indexOf(opts), 1));
     };
 
     function remover(fn, update) {
@@ -336,17 +333,6 @@ export function createPhoenix(options = {}) {
             error: (...args) => logs.push(["error", ...args]),
         },
     };
-
-    const byName = new Map();
-    for (const name of EVENTS) byName.set(name, gateway[name]);
-    for (const { sig, listener } of handlers) {
-        const name = sig?.__event;
-        if (name) {
-            const list = byName.get(name) ?? [];
-            list.push?.(listener);
-            byName.set(name, list);
-        }
-    }
 
     function fire(name, payload) {
         for (const { sig, listener } of handlers) {

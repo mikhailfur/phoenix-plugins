@@ -95,6 +95,10 @@ async function show(guildId: string) {
         const user = names.get(id);
         return user ? memberName(undefined, user) : id;
     };
+    const people = (ids: string[]) =>
+        ids.length
+            ? `${ids.slice(0, 200).map(person).join(", ")}${ids.length > 200 ? `, +${ids.length - 200} more` : ""}`
+            : "None cached.";
 
     const roles = roleList(bundle.guild.roles);
     const everyone = roles.find((role) => role.id === guildId);
@@ -174,12 +178,12 @@ async function show(guildId: string) {
         {
             type: "text",
             title: `Friends in this server (${relationships.friends.length})`,
-            text: relationships.friends.map(person).join(", ") || "None cached.",
+            text: people(relationships.friends),
         },
         {
             type: "text",
             title: `Blocked users in this server (${relationships.blocked.length})`,
-            text: relationships.blocked.map(person).join(", ") || "None cached.",
+            text: people(relationships.blocked),
         },
         {
             type: "text",
