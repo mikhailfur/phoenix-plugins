@@ -1,5 +1,5 @@
-// @description Shows someone's roles, server permissions, and channel overwrites from a message, profile, or user menu.
-// @version 1.1.0
+// @description Shows your permissions in a channel and another member’s permissions from their profile or messages.
+// @version 1.2.0
 // @author yuax, Vendicated, mikhailfur
 // @permissions gateway
 // @license GPL-3.0-or-later
@@ -404,6 +404,19 @@ ${copyText}`);
     }
     await show(ctx.channelId, { id: ctx.userId });
   }
+  async function fromChannel(ctx) {
+    if (!ctx.channelId) return;
+    let userId = ctx.currentUserId ?? void 0;
+    if (!userId) {
+      const user = await phoenix.discord.me().catch(() => null);
+      userId = user?.id;
+    }
+    if (!userId) {
+      toast("Your account is not ready yet.");
+      return;
+    }
+    await show(ctx.channelId, { id: userId });
+  }
   var messageAction = phoenix.ui.addMessageAction({
     label: "View Permissions",
     icon: "res://ic_mana_paper_lock",
@@ -442,9 +455,24 @@ ${copyText}`);
       });
     }
   });
+  var channelAction = phoenix.ui.addMenuAction?.({
+    target: "channel",
+    label: "View Permissions",
+    icon: "res://ic_mana_paper_lock",
+    visible(ctx) {
+      return !!ctx.channelId;
+    },
+    onPress(ctx) {
+      fromChannel(ctx).catch((err) => {
+        warn("PermissionsViewer", "channel menu failed", err);
+        toast("Couldn't read permissions from the cache");
+      });
+    }
+  });
   phoenix.onUnload(() => {
     messageAction();
     profileSection();
     menuAction?.();
+    channelAction?.();
   });
 })();

@@ -132,7 +132,7 @@
       <div class="eyebrow"><span class="dot"></span> Discord Phoenix · Sunbird</div>
       <h1>Phoenix<br><span>Plugins</span></h1>
       <p class="lede">
-        Восемь плагинов из Vencord и MoveAllVoice, переписанных под нативный plugin API Sunbird.
+        Девять плагинов из Vencord и MoveAllVoice, переписанных под нативный plugin API Sunbird.
         Один файл на плагин, установка по ссылке, настройки внутри клиента.
       </p>
       <div class="actions">
@@ -141,7 +141,7 @@
         <a class="button" href="https://github.com/sunbird-tools/sunbird">Что такое Sunbird</a>
       </div>
       <div class="stats">
-        <div class="stat"><b>8</b><span>плагинов</span></div>
+        <div class="stat"><b>9</b><span>плагинов</span></div>
         <div class="stat"><b>0.7.0</b><span>проверено на Sunbird</span></div>
         <div class="stat"><b>GPL-3.0</b><span>лицензия</span></div>
         <div class="stat"><b>Phoenix</b><span>build 356207</span></div>
@@ -188,13 +188,14 @@
 
   <script>
     const plugins = [
-      { name: "MoveAllVoice", blurb: "ПКМ по голосовому каналу и /moveall: перенести всех участников в другой канал.", perms: ["gateway", "discord"], file: "MoveAllVoice.js" },
-      { name: "USRBG", blurb: "Вкладка с баннером USRBG в профиле и копирование ссылки из меню пользователя.", perms: ["http", "gateway"], file: "USRBG.js" },
+      { name: "MoveAllVoice", blurb: "ПКМ по голосовому каналу: нативное подменю с другими каналами. /moveall для длинных списков.", perms: ["gateway", "discord"], file: "MoveAllVoice.js" },
+      { name: "USRBG", blurb: "Меню пользователя с превью, открытием и копированием баннера USRBG.", perms: ["http", "gateway"], file: "USRBG.js" },
       { name: "FakeDeafen", blurb: "Fake deafen и fake mute с видимой иконкой в шапке и строке аккаунта.", perms: ["hooks"], file: "FakeDeafen.js" },
       { name: "CallTimer", blurb: "Таймер звонка в панели аккаунта, с названием канала и выбором формата.", perms: ["gateway", "discord"], file: "CallTimer.js" },
-      { name: "MessageLogger", blurb: "Удалённые сообщения, история правок и удалённые вложения, локально.", perms: ["gateway", "discord"], file: "MessageLogger.js" },
-      { name: "ServerInfo", blurb: "Страница сервера: владелец, каналы, роли, эмодзи, друзья и блокировки.", perms: ["gateway", "discord-read"], file: "ServerInfo.js" },
-      { name: "PermissionsViewer", blurb: "Роли и права участника на сервере и в конкретном канале.", perms: ["gateway"], file: "PermissionsViewer.js" },
+      { name: "MessageLogger", blurb: "Удалённые сообщения, история правок и вложения. Сохраняется между перезапусками.", perms: ["gateway", "discord"], file: "MessageLogger.js" },
+      { name: "ServerInfo", blurb: "Компактная страница сервера: каналы, роли, эмодзи, друзья и блокировки.", perms: ["gateway", "discord-read"], file: "ServerInfo.js" },
+      { name: "ChannelSettings", blurb: "Настройки канала в ПКМ, включая голосовые: slowmode, NSFW, битрейт, лимит и удаление.", perms: ["gateway", "discord"], file: "ChannelSettings.js" },
+      { name: "PermissionsViewer", blurb: "Права участника и свои права в канале из ПКМ по каналу, сообщению или пользователю.", perms: ["gateway"], file: "PermissionsViewer.js" },
       { name: "ShowHiddenThings", blurb: "Тайм-ауты в чате и «Invites paused» в тултипе сервера.", perms: ["gateway"], file: "ShowHiddenThings.js" },
     ];
 

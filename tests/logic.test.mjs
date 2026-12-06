@@ -139,10 +139,14 @@ test("USRBG renders a profile tab for a banner and copies the link", async () =>
     assert.equal(entry.images[0], "https://usrbg.is-hardly.online/usrbg/v2/1424253741661552733");
     entry.actions.find((action) => action.label === "Copy link").onPress();
     assert.equal(env.copies.at(-1), "https://usrbg.is-hardly.online/usrbg/v2/1424253741661552733");
+    entry.actions.find((action) => action.label === "Preview").onPress();
+    assert.equal(env.notifications.at(-1).image, entry.images[0]);
 
-    const menu = env.ui.menuActions[0];
+    const menu = env.ui.menuActions.find((item) => item.label === "USRBG banner");
+    assert.ok(menu);
     assert.equal(menu.visible({ userId: "1424253741661552733" }), true);
-    menu.onPress({ userId: "1424253741661552733" });
+    const copy = menu.children.find((item) => item.label === "Copy banner link");
+    copy.onPress({ userId: "1424253741661552733" });
     await flush();
     assert.equal(env.copies.at(-1), "https://usrbg.is-hardly.online/usrbg/v2/1424253741661552733");
 });
@@ -189,6 +193,10 @@ test("MessageLogger keeps edits and deleted messages", async () => {
     const deleted = await env.ui.accessories[1].render({ messageId: message.id });
     assert.match(String(deleted.text), /^Deleted/);
     assert.equal(deleted.color, 0xfff23f43);
+    const saved = env.storage.map.get(`history:${ME}`);
+    assert.ok(Array.isArray(saved), "deleted history should be saved by default");
+    assert.equal(saved[0].deletedAt > 0, true);
+    assert.equal(saved[0].message.id, message.id);
 });
 
 test("PermissionsViewer opens a permission page from a message", async () => {
@@ -208,6 +216,60 @@ test("PermissionsViewer opens a permission page from a message", async () => {
     const text = env.pages[0].sections.map((section) => section.text ?? "").join("\n");
     assert.match(text, /View Channels/);
     assert.match(text, /Member/);
+});
+
+test("PermissionsViewer opens your permissions from a channel menu", async () => {
+    const code = await loadBundle("PermissionsViewer.js");
+    const env = createPhoenix({ sql: sqlHandler, me: { id: ME, username: "tester" } });
+    await env.run(code);
+
+    const menu = env.ui.menuActions.find(
+        (item) => item.target === "channel" && item.label === "View Permissions",
+    );
+    assert.ok(menu, "channel menu should have View Permissions");
+    assert.equal(menu.visible({ target: "channel", id: CHANNEL, channelId: CHANNEL }), true);
+    menu.onPress({ target: "channel", id: CHANNEL, channelId: CHANNEL, currentUserId: ME });
+    await flush(30);
+
+    assert.equal(env.pages.length, 1);
+    assert.match(env.pages[0].title, /Permissions/);
+    const text = env.pages[0].sections
+        .map((section) => `${section.title ?? ""}\n${section.text ?? ""}`)
+        .join("\n");
+    assert.match(text, /View Channels/);
+    assert.match(text, /In #Lobby/);
+});
+
+test("ChannelSettings edits voice settings from the channel menu", async () => {
+    const code = await loadBundle("ChannelSettings.js");
+    const env = createPhoenix({
+        sql: sqlHandler,
+        me: { id: OWNER, username: "owner" },
+        chooseQueue: [0],
+        patch: () => ({ status: 200, ok: true, json: () => ({}) }),
+    });
+    await env.run(code);
+
+    const menu = env.ui.menuActions.find((item) => item.label === "Channel settings");
+    assert.ok(menu);
+    assert.equal(menu.visible({ channelId: CHANNEL }), true);
+    menu.onPress({ channelId: CHANNEL, guildId: GUILD, currentUserId: OWNER });
+    await flush(30);
+
+    assert.equal(env.pages.length, 1);
+    assert.match(env.pages[0].title, /Channel settings · #Lobby/);
+    const buttons = env.pages[0].sections.flatMap((section) => section.buttons ?? []);
+    const labels = buttons.map((button) => button.label);
+    assert.ok(labels.includes("Bitrate: 64 kbps"), labels.join(" | "));
+    assert.ok(labels.includes("User limit: No limit"), labels.join(" | "));
+    const quality = buttons.find((button) => button.label.startsWith("Video quality:"));
+    quality.onPress();
+    await flush(30);
+
+    const patches = env.sent.filter((item) => item.method === "PATCH");
+    assert.equal(patches.length, 1);
+    assert.equal(patches[0].path, `/channels/${CHANNEL}`);
+    assert.equal(patches[0].body.video_quality_mode, 1);
 });
 
 test("MoveAllVoice moves everyone through Discord's member endpoint", async () => {
@@ -239,7 +301,13 @@ test("MoveAllVoice moves everyone through Discord's member endpoint", async () =
     assert.ok(menu);
     assert.equal(menu.visible({ channelId: CHANNEL, guildId: GUILD }), true);
     assert.equal(menu.visible({ channelId: TEXT, guildId: GUILD }), false);
-    menu.onPress({ channelId: CHANNEL, guildId: GUILD });
+    assert.ok(Array.isArray(menu.children));
+    const labels = menu.relabel({ channelId: CHANNEL, guildId: GUILD }).map((item) => item.label);
+    assert.ok(labels.includes("Lobby · current channel"), labels.join(" | "));
+    assert.ok(labels.includes("AFK"), labels.join(" | "));
+    const target = menu.children.find((item) => item.label === "AFK");
+    assert.ok(target);
+    target.onPress({ channelId: CHANNEL, guildId: GUILD, currentUserId: ME });
     await flush(30);
 
     const patches = env.sent.filter((item) => item.method === "PATCH");

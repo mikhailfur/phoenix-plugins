@@ -1,9 +1,11 @@
 {
   "name": "PermissionsViewer",
   "fileName": "PermissionsViewer.js",
-  "description": "Shows someone's roles, server permissions, and channel overwrites from a message, profile, or user menu.",
-  "version": "1.1.0",
+  "description": "Shows your permissions in a channel and another member’s permissions from their profile or messages.",
+  "version": "1.2.0",
   "author": "yuax, Vendicated, mikhailfur",
-  "permissions": ["gateway"],
-  "notes": "Reads Phoenix's local cache only; a member who has never been seen in the member list may need to be opened once."
+  "permissions": [
+    "gateway"
+  ],
+  "notes": "View Permissions is available in channel context menus on desktop, plus message and user menus."
 }

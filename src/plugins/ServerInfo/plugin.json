@@ -1,9 +1,12 @@
 {
   "name": "ServerInfo",
   "fileName": "ServerInfo.js",
-  "description": "Shows a server's overview, channels, roles, emojis, and which friends or blocked users are in it.",
-  "version": "1.1.0",
+  "description": "A compact server overview with channels, roles, expressions, and relationships.",
+  "version": "1.2.0",
   "author": "Vendicated, Nuckyz, mikhailfur",
-  "permissions": ["gateway", "discord-read"],
-  "notes": "Phoenix has a native page API instead of Vencord's React modal, so the information opens as a scrollable page from the server menu or /serverinfo."
+  "permissions": [
+    "gateway",
+    "discord-read"
+  ],
+  "notes": "Long comma-separated dumps were split into short sections and capped per section."
 }

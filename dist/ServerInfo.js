@@ -1,5 +1,5 @@
-// @description Shows a server's overview, channels, roles, emojis, and which friends or blocked users are in it.
-// @version 1.1.0
+// @description A compact server overview with channels, roles, expressions, and relationships.
+// @version 1.2.0
 // @author Vendicated, Nuckyz, mikhailfur
 // @permissions gateway discord-read
 // @license GPL-3.0-or-later
@@ -251,7 +251,15 @@
       const kind = CHANNEL_KINDS[channel.type] ?? `Other (${channel.type})`;
       counts.set(kind, (counts.get(kind) ?? 0) + 1);
     }
-    return [...counts].map(([kind, count]) => `${kind}: ${count}`).join("\n") || "No cached channels.";
+    const categories = channels.filter((channel) => channel.type === 4);
+    const voice = channels.filter((channel) => channel.type === 2 || channel.type === 13);
+    return {
+      counts: [...counts].map(([kind, count]) => `${kind}: ${count}`).join(" \xB7 ") || "No cached channels.",
+      categories: categories.length ? categories.slice(0, 30).map((channel) => channel.name || channel.id).join(" \xB7 ") : "None cached.",
+      voice: voice.length ? voice.slice(0, 30).map(
+        (channel) => channel.user_limit ? `${channel.name || channel.id} (${channel.user_limit})` : channel.name || channel.id
+      ).join(" \xB7 ") : "None cached."
+    };
   }
   async function friendIds(guildId) {
     const [relationships, memberRows] = await Promise.all([
@@ -288,7 +296,7 @@
       const user = names.get(id);
       return user ? memberName(void 0, user) : id;
     };
-    const people = (ids) => ids.length ? `${ids.slice(0, 200).map(person).join(", ")}${ids.length > 200 ? `, +${ids.length - 200} more` : ""}` : "None cached.";
+    const people = (ids) => ids.length ? `${ids.slice(0, 50).map(person).join(", ")}${ids.length > 50 ? `, +${ids.length - 50} more` : ""}` : "None cached.";
     const roles = roleList(bundle.guild.roles);
     const everyone = roles.find((role) => role.id === guildId);
     const realRoles = roles.filter((role) => role.id !== guildId);
@@ -296,6 +304,7 @@
       "SELECT count(*) AS n FROM members WHERE k LIKE ?",
       `${pad(guildId)}:%`
     ).then((rows) => Number(rows[0]?.n ?? 0)).catch(() => 0);
+    const channels = channelSummary(bundle.channels);
     const title = `Server Info \xB7 ${plain(properties.name)}`;
     const overview = [
       `Name: ${plain(properties.name)}`,
@@ -303,35 +312,50 @@
       `Owner: ${owner ? `${memberName(void 0, owner)} (${owner.id})` : plain(properties.owner_id)}`,
       `Created: ${formatDate(snowflakeTime(guildId))}`,
       `Joined: ${formatDate(myMember?.joined_at)}`,
-      `Description: ${truncate(plain(properties.description), 500)}`,
-      `Locale: ${plain(properties.preferred_locale)}`,
-      `Verification: ${VERIFICATION[properties.verification_level ?? 0] ?? "?"}`,
-      `Boosts: ${properties.premium_subscription_count ?? 0} (level ${properties.premium_tier ?? 0})`,
-      `Vanity: ${properties.vanity_url_code ? `discord.gg/${properties.vanity_url_code}` : "-"}`,
+      `Locale: ${plain(properties.preferred_locale)} \xB7 Verification: ${VERIFICATION[properties.verification_level ?? 0] ?? "?"}`,
+      `Boosts: ${properties.premium_subscription_count ?? 0} (level ${properties.premium_tier ?? 0}) \xB7 Vanity: ${properties.vanity_url_code ? `discord.gg/${properties.vanity_url_code}` : "-"}`,
+      `Description: ${truncate(plain(properties.description), 300)}`
+    ].join("\n");
+    const members = [
       `Cached members: ${memberCount}`,
       `Roles: ${realRoles.length} + @everyone`,
-      `Emojis: ${bundle.guild.emojis?.length ?? 0}`,
-      `Stickers: ${bundle.guild.stickers?.length ?? 0}`,
-      `Features: ${(properties.features ?? []).join(", ") || "-"}`
+      `Emojis: ${bundle.guild.emojis?.length ?? 0} \xB7 Stickers: ${bundle.guild.stickers?.length ?? 0}`,
+      everyone ? `@everyone: ${known(BigInt(everyone.permissions || "0")).length} permissions` : "Everyone role: not cached."
     ].join("\n");
-    const roleText = roles.map((role) => {
+    const roleText = roles.slice(0, 15).map((role) => {
       const label = role.id === guildId ? `${role.name} (everyone)` : role.name;
       const bits = known(BigInt(role.permissions || "0")).length;
-      return `${label} \xB7 position ${role.position} \xB7 ${bits} permissions`;
-    }).slice(0, 200).join("\n");
-    const emojiText = (bundle.guild.emojis ?? []).slice(0, 120).map((emoji) => `${emoji.animated ? "animated " : ""}:${emoji.name}:`).join(" \xB7 ") || "No cached emojis.";
-    const stickerText = (bundle.guild.stickers ?? []).slice(0, 80).map((sticker) => sticker.name).join(" \xB7 ") || "No cached stickers.";
+      return `${label} \xB7 ${bits} permissions`;
+    }).join("\n") || "No cached roles.";
+    const moreRoles = roles.length > 15 ? `
++${roles.length - 15} more roles` : "";
+    const emojis = bundle.guild.emojis ?? [];
+    const stickers = bundle.guild.stickers ?? [];
+    const emojiText = emojis.length ? `${emojis.slice(0, 24).map((emoji) => `${emoji.animated ? "animated " : ""}:${emoji.name}:`).join(" \xB7 ")}${emojis.length > 24 ? ` \xB7 +${emojis.length - 24} more` : ""}` : "No cached emojis.";
+    const stickerText = stickers.length ? `${stickers.slice(0, 20).map((sticker) => sticker.name).join(" \xB7 ")}${stickers.length > 20 ? ` \xB7 +${stickers.length - 20} more` : ""}` : "No cached stickers.";
+    const features = (properties.features ?? []).slice(0, 12);
+    const featureText = features.length ? `${features.join("\n")}${(properties.features?.length ?? 0) > 12 ? `
++${(properties.features?.length ?? 0) - 12} more` : ""}` : "None cached.";
+    const copyText = [
+      title,
+      "",
+      overview,
+      "",
+      members,
+      "",
+      `Channels: ${channels.counts}`,
+      `Categories: ${channels.categories}`,
+      `Voice: ${channels.voice}`
+    ].join("\n");
     const sections = [
       {
         type: "buttons",
         buttons: [
           {
-            label: "Copy overview",
+            label: "Copy server info",
             icon: "message.actions.copy_text",
             onPress() {
-              phoenix.ui.copy(`${title}
-
-${overview}`);
+              phoenix.ui.copy(copyText);
               toast("Copied server info");
             }
           },
@@ -345,10 +369,19 @@ ${overview}`);
         ]
       },
       { type: "text", title: "Overview", text: overview },
-      { type: "text", title: "Channels", text: channelSummary(bundle.channels) },
-      { type: "text", title: `Roles (${roles.length})`, text: roleText || "No cached roles." },
-      { type: "text", title: "Emojis", text: emojiText },
-      { type: "text", title: "Stickers", text: stickerText },
+      { type: "text", title: "Members", text: members },
+      {
+        type: "text",
+        title: "Channels",
+        text: `${channels.counts}
+
+Categories: ${channels.categories}
+Voice: ${channels.voice}`
+      },
+      { type: "text", title: `Roles (${roles.length})`, text: `${roleText}${moreRoles}` },
+      { type: "text", title: "Expressions", text: `Emojis: ${emojiText}
+
+Stickers: ${stickerText}` },
       {
         type: "text",
         title: `Friends in this server (${relationships.friends.length})`,
@@ -359,11 +392,7 @@ ${overview}`);
         title: `Blocked users in this server (${relationships.blocked.length})`,
         text: people(relationships.blocked)
       },
-      {
-        type: "text",
-        title: "Everyone role",
-        text: everyone ? `${known(BigInt(everyone.permissions || "0")).length} permissions` : "Not cached."
-      }
+      { type: "text", title: "Features", text: featureText }
     ];
     phoenix.ui.openPage({ title, sections });
   }

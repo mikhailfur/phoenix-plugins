@@ -137,6 +137,20 @@ async function fromMenu(ctx: Phoenix.MenuContext) {
     await show(ctx.channelId, { id: ctx.userId });
 }
 
+async function fromChannel(ctx: Phoenix.MenuContext) {
+    if (!ctx.channelId) return;
+    let userId = ctx.currentUserId ?? undefined;
+    if (!userId) {
+        const user = await phoenix.discord.me().catch(() => null);
+        userId = user?.id;
+    }
+    if (!userId) {
+        toast("Your account is not ready yet.");
+        return;
+    }
+    await show(ctx.channelId, { id: userId });
+}
+
 const messageAction = phoenix.ui.addMessageAction({
     label: "View Permissions",
     icon: "res://ic_mana_paper_lock",
@@ -178,8 +192,24 @@ const menuAction = phoenix.ui.addMenuAction?.({
     },
 });
 
+const channelAction = phoenix.ui.addMenuAction?.({
+    target: "channel",
+    label: "View Permissions",
+    icon: "res://ic_mana_paper_lock",
+    visible(ctx) {
+        return !!ctx.channelId;
+    },
+    onPress(ctx) {
+        fromChannel(ctx).catch((err) => {
+            warn("PermissionsViewer", "channel menu failed", err);
+            toast("Couldn't read permissions from the cache");
+        });
+    },
+});
+
 phoenix.onUnload(() => {
     messageAction();
     profileSection();
     menuAction?.();
+    channelAction?.();
 });

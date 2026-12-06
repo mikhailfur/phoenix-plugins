@@ -32,6 +32,11 @@ FakeDeafen
   idea: rewrite outgoing voice-state frames, add visible buttons, and keep the
   local audio path untouched.
 
+ChannelSettings
+  Original plugin for this repository. It does not copy Phoenix or Vencord
+  code; it talks to Discord's public channel PATCH/DELETE endpoints and draws
+  its own page through the Sunbird plugin API.
+
 USRBG
   Banner database: https://github.com/AutumnVN/usrbg
   The banner images belong to their respective users. The plugin only reads

@@ -380,6 +380,7 @@ export function createPhoenix(options = {}) {
         dispatched,
         enqueued,
         ui,
+        storage,
         fire,
         fireHook,
         fireSend,

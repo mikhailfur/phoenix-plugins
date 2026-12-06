@@ -1,5 +1,5 @@
-// @description Move everyone from a voice channel to another one from its context menu or /moveall.
-// @version 1.1.0
+// @description Move everyone from a voice channel to another one from a native submenu or /moveall.
+// @version 1.2.0
 // @author mikhailfur
 // @permissions gateway discord
 // @license GPL-3.0-or-later
@@ -314,12 +314,15 @@
   var channelType = /* @__PURE__ */ new Map();
   var channelNames = /* @__PURE__ */ new Map();
   var channelGuild = /* @__PURE__ */ new Map();
+  var voiceChannels = /* @__PURE__ */ new Map();
   var botIds = /* @__PURE__ */ new Set();
   var seededAt = /* @__PURE__ */ new Map();
   var me;
   var myChannel = null;
   var moving = false;
-  var menuAction;
+  var alive = true;
+  var indexPending = false;
+  var menuActions = [];
   var command;
   var isVoice = (type) => type === VOICE || type === STAGE;
   function indexState(state, fallbackGuild) {
@@ -355,20 +358,43 @@
     indexState(state);
   }
   async function loadChannelIndex() {
+    const types = /* @__PURE__ */ new Map();
+    const names = /* @__PURE__ */ new Map();
+    const guilds = /* @__PURE__ */ new Map();
+    const byGuild = /* @__PURE__ */ new Map();
     try {
       const rows = await sql(
-        "SELECT k, json_extract(CAST(v AS TEXT), '$.type') AS type, json_extract(CAST(v AS TEXT), '$.name') AS name FROM channels"
+        "SELECT k, json_extract(CAST(v AS TEXT), '$.type') AS type, json_extract(CAST(v AS TEXT), '$.name') AS name, json_extract(CAST(v AS TEXT), '$.position') AS position FROM channels"
       );
       for (const row of rows) {
-        const guildId = unpad(row.k.split(":")[0] ?? "");
-        const channelId = unpad(row.k.split(":")[1] ?? "");
+        const [left, right] = row.k.split(":");
+        const guildId = unpad(left ?? "");
+        const channelId = unpad(right ?? "");
         if (!channelId) continue;
-        if (guildId) channelGuild.set(channelId, guildId);
-        if (typeof row.type === "number") channelType.set(channelId, row.type);
-        if (row.name) channelNames.set(channelId, row.name);
+        if (guildId) guilds.set(channelId, guildId);
+        if (typeof row.type === "number") types.set(channelId, row.type);
+        if (row.name) names.set(channelId, row.name);
+        if (!guildId || !isVoice(row.type ?? void 0)) continue;
+        let list = byGuild.get(guildId);
+        if (!list) {
+          list = [];
+          byGuild.set(guildId, list);
+        }
+        list.push({ id: channelId, position: typeof row.position === "number" ? row.position : 1e6 });
       }
     } catch (err) {
       warn("MoveAllVoice", "could not read channels from cache", err);
+    }
+    channelType.clear();
+    channelNames.clear();
+    channelGuild.clear();
+    voiceChannels.clear();
+    for (const [id, type] of types) channelType.set(id, type);
+    for (const [id, name] of names) channelNames.set(id, name);
+    for (const [id, guild] of guilds) channelGuild.set(id, guild);
+    for (const [guildId, list] of byGuild) {
+      list.sort((left, right) => left.position - right.position || left.id.localeCompare(right.id));
+      voiceChannels.set(guildId, list.map((item) => item.id));
     }
   }
   async function refreshIdentity() {
@@ -402,9 +428,9 @@
     }
     return out;
   }
-  async function seedFromClient(guildId, channelId) {
+  async function seedFromClient(guildId, channelId, force = false) {
     const last = seededAt.get(guildId) ?? 0;
-    if (Date.now() - last < 6e4) return;
+    if (!force && Date.now() - last < 6e4) return;
     seededAt.set(guildId, Date.now());
     const tryCommand = async (name, args, fallbackUser) => {
       try {
@@ -507,6 +533,110 @@
     if (permissions.all) return true;
     return !!permissions.channel && has(permissions.channel.value, MOVE_MEMBERS);
   }
+  async function resolveMe() {
+    if (me) return me;
+    try {
+      const user = await phoenix.discord.me();
+      if (user?.id) me = user.id;
+    } catch {
+    }
+    return me;
+  }
+  async function prepareMove(guildId, sourceId, targetId) {
+    const userId = await resolveMe();
+    if (!userId) {
+      toast("Your account is not ready yet.");
+      return;
+    }
+    const type = channelType.get(sourceId);
+    if (type !== void 0 && !isVoice(type)) {
+      toast("This is not a voice channel.");
+      return;
+    }
+    if (!await canMove(guildId, userId, sourceId)) {
+      toast("You need Move Members in that channel.");
+      return;
+    }
+    await seedFromClient(guildId, sourceId, true);
+    const userIds = membersIn(sourceId, guildId);
+    if (!userIds.length) {
+      toast("Nobody is in that channel, or Phoenix has not told the plugin about them yet.");
+      return;
+    }
+    const targets = await targetsFor(guildId, userId, sourceId);
+    if (!targets.length) {
+      toast("No target voice channel you can connect to.");
+      return;
+    }
+    let target;
+    if (targetId) {
+      target = targets.find((item) => item.id === targetId);
+      if (!target) {
+        toast("That target is not a voice channel you can use.");
+        return;
+      }
+    }
+    return {
+      source: { id: sourceId, name: channelLabel(sourceId) },
+      target,
+      targets,
+      userIds
+    };
+  }
+  function targetLabel(item) {
+    return settings.showCounts && item.count ? `${item.name} (${item.count})` : item.name;
+  }
+  async function pickTarget(title, targets) {
+    if (targets.length <= 6) {
+      const picked = await phoenix.ui.choose({
+        title,
+        message: "Pick the voice channel to move everyone to.",
+        options: targets.map((item) => ({
+          label: targetLabel(item),
+          icon: VOICE_ICON
+        }))
+      });
+      return picked >= 0 ? targets[picked] : void 0;
+    }
+    return new Promise((resolve) => {
+      let page;
+      const sections = targets.map((item) => ({
+        type: "buttons",
+        buttons: [
+          {
+            label: targetLabel(item),
+            icon: VOICE_ICON,
+            onPress() {
+              page?.close();
+              resolve(item);
+            }
+          }
+        ]
+      }));
+      sections.push({
+        type: "buttons",
+        buttons: [
+          {
+            label: "Cancel",
+            danger: true,
+            onPress() {
+              page?.close();
+              resolve(void 0);
+            }
+          }
+        ]
+      });
+      page = phoenix.ui.openPage({ title, sections });
+    });
+  }
+  async function confirmMove(prepared) {
+    if (!settings.confirm || !prepared.target) return true;
+    const confirmed = await phoenix.ui.choose({
+      message: `Move ${prepared.userIds.length} ${plural(prepared.userIds.length, "member", "members")} from \u201C${prepared.source.name}\u201D to \u201C${prepared.target.name}\u201D?`,
+      options: ["Move", "Cancel"]
+    });
+    return confirmed === 0;
+  }
   async function moveAll(guildId, source, target, userIds) {
     if (moving) {
       toast("A move is already running.");
@@ -565,57 +695,95 @@
     );
   }
   async function openPicker(guildId, sourceId, directTarget) {
-    const userId = me;
-    if (!userId) {
-      toast("Your account is not ready yet.");
-      return;
+    const prepared = await prepareMove(guildId, sourceId, directTarget);
+    if (!prepared) return;
+    if (!prepared.target) {
+      prepared.target = await pickTarget(
+        `Move everyone from \u201C${prepared.source.name}\u201D`,
+        prepared.targets
+      );
+      if (!prepared.target) return;
     }
-    if (!await canMove(guildId, userId, sourceId)) {
-      toast("You need Move Members in that channel.");
-      return;
-    }
-    await seedFromClient(guildId, sourceId);
-    const userIds = membersIn(sourceId, guildId);
-    if (!userIds.length) {
-      toast("Nobody is in that channel, or Phoenix has not told the plugin about them yet.");
-      return;
-    }
-    const targets = await targetsFor(guildId, userId, sourceId);
-    if (!targets.length) {
-      toast("No target voice channel you can connect to.");
-      return;
-    }
-    let target = directTarget ? targets.find((item) => item.id === directTarget) : void 0;
-    if (!target) {
-      if (directTarget) {
-        toast("That target is not a voice channel you can use.");
-        return;
-      }
-      const picked = await phoenix.ui.choose({
-        title: `Move everyone from \u201C${channelLabel(sourceId)}\u201D`,
-        message: `${userIds.length} ${plural(userIds.length, "member is", "members are")} in the channel.`,
-        options: targets.map((item) => ({
-          label: settings.showCounts && item.count ? `${item.name} (${item.count})` : item.name,
-          icon: VOICE_ICON
-        }))
-      });
-      if (picked < 0) return;
-      target = targets[picked];
-      if (!target) return;
-    }
-    if (settings.confirm) {
-      const confirmed = await phoenix.ui.choose({
-        message: `Move ${userIds.length} ${plural(userIds.length, "member", "members")} from \u201C${channelLabel(sourceId)}\u201D to \u201C${target.name}\u201D?`,
-        options: ["Move", "Cancel"]
-      });
-      if (confirmed !== 0) return;
-    }
-    await moveAll(guildId, { id: sourceId, name: channelLabel(sourceId) }, target, userIds);
+    if (!await confirmMove(prepared)) return;
+    if (!prepared.target) return;
+    await moveAll(guildId, prepared.source, prepared.target, prepared.userIds);
+  }
+  async function moveDirect(guildId, sourceId, targetId) {
+    const prepared = await prepareMove(guildId, sourceId, targetId);
+    if (!prepared?.target) return;
+    if (!await confirmMove(prepared)) return;
+    await moveAll(guildId, prepared.source, prepared.target, prepared.userIds);
   }
   function run(task) {
     task().catch((err) => {
       warn("MoveAllVoice", "operation failed", err);
       toast("The move failed. Open the console for details.");
+    });
+  }
+  function registerMenus() {
+    if (!alive) return;
+    for (const action of menuActions) action();
+    menuActions = [];
+    const add = phoenix.ui.addMenuAction;
+    if (!add) return;
+    for (const [guildId, ids] of voiceChannels) {
+      if (ids.length < 2) continue;
+      const children = ids.map((channelId) => ({
+        label: channelLabel(channelId),
+        icon: VOICE_ICON,
+        onPress(ctx) {
+          const source = ctx.channelId;
+          if (!source) return;
+          if (source === channelId) {
+            toast("Pick a different voice channel.");
+            return;
+          }
+          const guild = ctx.guildId ?? channelGuild.get(source) ?? guildId;
+          if (guild !== guildId) return;
+          run(() => moveDirect(guild, source, channelId));
+        }
+      }));
+      let action;
+      try {
+        action = add({
+          target: "channel",
+          label: "Move everyone to\u2026",
+          icon: MOVE_ICON,
+          visible(ctx) {
+            if (!ctx.channelId) return false;
+            const guild = ctx.guildId ?? channelGuild.get(ctx.channelId);
+            if (guild !== guildId) return false;
+            const type = channelType.get(ctx.channelId);
+            return type === void 0 || isVoice(type);
+          },
+          children,
+          relabel(ctx) {
+            const source = ctx.channelId;
+            return ids.map((channelId) => {
+              const name = channelLabel(channelId);
+              const count = settings.showCounts ? knownMemberCount(channelId) : 0;
+              return {
+                label: channelId === source ? `${name} \xB7 current channel` : count ? `${name} (${count})` : name,
+                icon: VOICE_ICON
+              };
+            });
+          }
+        });
+      } catch (err) {
+        warn("MoveAllVoice", `could not build the menu for ${guildId}`, err);
+      }
+      if (action) menuActions.push(action);
+    }
+  }
+  function refreshIndexSoon() {
+    if (indexPending || !alive) return;
+    indexPending = true;
+    phoenix.sleep(750).then(async () => {
+      if (!alive) return;
+      await loadChannelIndex();
+      registerMenus();
+    }).catch((err) => warn("MoveAllVoice", "could not refresh channels", err)).then(() => {
+      indexPending = false;
     });
   }
   function myVoiceChannel() {
@@ -629,11 +797,11 @@
   function findTargetByName(guildId, text) {
     const needle = text.trim().toLowerCase();
     if (!needle) return void 0;
-    for (const [channelId, name] of channelNames) {
-      if (name.toLowerCase() === needle && isVoice(channelType.get(channelId))) return channelId;
+    for (const channelId of voiceChannels.get(guildId) ?? []) {
+      if (channelLabel(channelId).toLowerCase() === needle) return channelId;
     }
-    for (const [channelId, name] of channelNames) {
-      if (name.toLowerCase().includes(needle) && isVoice(channelType.get(channelId))) return channelId;
+    for (const channelId of voiceChannels.get(guildId) ?? []) {
+      if (channelLabel(channelId).toLowerCase().includes(needle)) return channelId;
     }
     return void 0;
   }
@@ -658,31 +826,8 @@
   async function register() {
     await loadChannelIndex();
     await refreshIdentity();
-    menuAction = phoenix.ui.addMenuAction?.({
-      target: "channel",
-      label: "Move everyone to\u2026",
-      icon: MOVE_ICON,
-      visible(ctx) {
-        if (!ctx.channelId) return false;
-        const type = channelType.get(ctx.channelId);
-        return type === void 0 || isVoice(type);
-      },
-      onPress(ctx) {
-        const channelId = ctx.channelId;
-        if (!channelId) return;
-        const guildId = ctx.guildId ?? channelGuild.get(channelId) ?? "0";
-        if (!guildId || guildId === "0") {
-          toast("This is not a server channel.");
-          return;
-        }
-        const type = channelType.get(channelId);
-        if (type !== void 0 && !isVoice(type)) {
-          toast("This is not a voice channel.");
-          return;
-        }
-        run(() => openPicker(guildId, channelId));
-      }
-    });
+    if (!alive) return;
+    registerMenus();
     command = phoenix.commands.register({
       name: "moveall",
       description: "Move everyone from your voice channel to another voice channel",
@@ -693,17 +838,37 @@
     });
   }
   phoenix.onUnload(() => {
-    menuAction?.();
+    alive = false;
+    for (const action of menuActions) action();
     command?.();
-    menuAction = void 0;
+    menuActions = [];
     command = void 0;
     voice.clear();
+    channelType.clear();
+    channelNames.clear();
+    channelGuild.clear();
+    voiceChannels.clear();
+    seededAt.clear();
     myChannel = null;
     moving = false;
   });
   var { gateway } = phoenix;
-  if (gateway.ready) phoenix.on(gateway.ready, seedReady);
-  if (gateway.guildCreate) phoenix.on(gateway.guildCreate, seedGuild);
+  if (gateway.ready) {
+    phoenix.on(gateway.ready, (ready) => {
+      seedReady(ready);
+      refreshIndexSoon();
+    });
+  }
+  if (gateway.guildCreate) {
+    phoenix.on(gateway.guildCreate, (guild) => {
+      seedGuild(guild);
+      refreshIndexSoon();
+    });
+  }
+  for (const name of ["channelCreate", "channelUpdate", "channelDelete"]) {
+    const sig = gateway[name];
+    if (sig) phoenix.on(sig, refreshIndexSoon);
+  }
   if (gateway.voiceStateUpdate) {
     phoenix.on(gateway.voiceStateUpdate, addState);
   } else {

@@ -1,5 +1,5 @@
-// @description Keeps deleted messages and edit history, with optional persistence across restarts.
-// @version 1.2.0
+// @description Keeps deleted messages, edit history, and removed attachments locally.
+// @version 1.3.0
 // @author Vendicated, Sunbird contributors, mikhailfur
 // @permissions gateway discord
 // @license GPL-3.0-or-later
@@ -68,7 +68,7 @@
       type: "switch",
       title: "Keep history across restarts",
       description: "Save deleted messages and edit history on this device. Turning it off erases what was saved",
-      default: false,
+      default: true,
       onChange: (on) => on ? save() : erase()
     },
     daysToKeep: {
@@ -94,6 +94,7 @@
   var seen = /* @__PURE__ */ new Map();
   var account;
   var me;
+  var pendingSave = false;
   var splitIds = (list) => list.split(/[\s,]+/).filter(Boolean);
   var ignoredPlace = (author, channel, guild) => author !== void 0 && splitIds(settings.ignoreUsers).includes(author) || channel !== void 0 && splitIds(settings.ignoreChannels).includes(channel) || guild !== void 0 && splitIds(settings.ignoreGuilds).includes(guild);
   var ignored = (message) => (message.flags & EPHEMERAL) !== 0 || settings.ignoreBots && message.author?.bot === true || settings.ignoreSelf && !!me && message.author?.id === me || ignoredPlace(message.author?.id, message.channel_id, message.guild_id);
@@ -118,7 +119,12 @@
   var lastAt = (entry) => Math.max(entry.deletedAt ?? 0, ...entry.changes.map((change) => change.at));
   var hasHistory = (entry) => entry.deletedAt !== void 0 || entry.changes.length > 0;
   var save = () => {
-    if (!account || !settings.keepAcrossRestarts) return;
+    if (!settings.keepAcrossRestarts) return;
+    if (!account) {
+      pendingSave = true;
+      readAccount();
+      return;
+    }
     const days = Number.isFinite(settings.daysToKeep) ? Math.max(0, Math.floor(settings.daysToKeep)) : 30;
     const cutoff = days > 0 ? Date.now() - days * DAY : 0;
     let rows = [...seen].filter(([, entry]) => hasHistory(entry) && lastAt(entry) >= cutoff).sort(([, left], [, right]) => lastAt(left) - lastAt(right)).slice(-SAVED_LIMIT).map(([id, { repainted: _, ...entry }]) => ({
@@ -146,7 +152,13 @@
     account = id;
     if (!settings.keepAcrossRestarts) return;
     const rows = phoenix.storage.get(SAVED + id);
-    if (!Array.isArray(rows)) return;
+    if (!Array.isArray(rows)) {
+      if (pendingSave) {
+        pendingSave = false;
+        save();
+      }
+      return;
+    }
     for (const row of rows) {
       if (!row || typeof row.id !== "string" || seen.has(row.id) || typeof row.content !== "string") continue;
       if (!Array.isArray(row.changes) || !row.changes.every(isChange)) continue;
@@ -161,6 +173,10 @@
         author: row.author,
         message: row.message?.id === row.id ? row.message : void 0
       });
+    }
+    if (pendingSave) {
+      pendingSave = false;
+      save();
     }
   };
   var readAccount = () => phoenix.discord.me().then((user) => {

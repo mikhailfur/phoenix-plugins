@@ -1,5 +1,5 @@
-// @description Shows community USRBG banners in a profile tab and lets you copy their links.
-// @version 1.1.0
+// @description Community USRBG banners with preview, open, and copy actions.
+// @version 1.2.0
 // @author mikhailfur, AutumnVN, katlyn, pylix, TheKodeToad
 // @permissions http gateway
 // @license GPL-3.0-or-later
@@ -53,15 +53,15 @@
   var settings = phoenix.settings.define({
     showProfileTab: {
       type: "switch",
-      title: "USRBG profile tab",
-      description: "Add a USRBG tab to user profiles with the banner image",
+      title: "USRBG action on messages",
+      description: "Add a USRBG banner action to message menus (a profile tab on mobile)",
       default: true,
       onChange: () => refreshRegistrations()
     },
     showMenuAction: {
       type: "switch",
-      title: "Copy banner from the user menu",
-      description: "Add \u201CCopy USRBG banner link\u201D to user context menus on desktop",
+      title: "USRBG user menu",
+      description: "Add \u201CUSRBG banner\u201D to user context menus on desktop",
       default: true,
       onChange: () => refreshRegistrations()
     },
@@ -131,6 +131,33 @@
     }
     copyBanner(url);
   }
+  function previewBanner(url, name) {
+    phoenix.ui.notify({
+      title: "USRBG banner",
+      body: name,
+      image: url,
+      imageShape: "square",
+      durationMs: 1e4,
+      onPress: () => openBanner(url)
+    });
+  }
+  async function bannerFor(userId, action) {
+    const url = await getBanner(userId);
+    if (!url) {
+      toast("This user has no USRBG banner.");
+      return;
+    }
+    if (action === "copy") {
+      copyBanner(url);
+      return;
+    }
+    if (action === "preview") {
+      const user = await loadUser(userId).catch(() => void 0);
+      previewBanner(url, user?.global_name || user?.username || `user ${userId}`);
+      return;
+    }
+    openBanner(url);
+  }
   async function renderTab(ctx) {
     const userId = ctx.userId;
     if (!userId) {
@@ -162,9 +189,10 @@
         avatar: avatarUrl(userId, user?.avatar),
         title: name,
         subtitle: "USRBG banner",
-        text: "This banner comes from the community USRBG database, not from Discord.",
+        text: "This banner comes from the community USRBG database, not from Discord. Phoenix does not expose a hook for replacing the native profile banner, so open or preview it here.",
         images: [banner],
         actions: [
+          { label: "Preview", onPress: () => previewBanner(banner, name) },
           { label: "Open", onPress: () => openBanner(banner) },
           { label: "Copy link", onPress: () => copyBanner(banner) }
         ]
@@ -180,7 +208,7 @@
     tab = void 0;
     if (!settings.showProfileTab || !phoenix.ui.addProfileTab) return;
     tab = phoenix.ui.addProfileTab({
-      title: "USRBG",
+      title: "USRBG banner",
       priority: 20,
       render: renderTab
     });
@@ -191,20 +219,41 @@
     if (!settings.showMenuAction || !phoenix.ui.addMenuAction) return;
     menu = phoenix.ui.addMenuAction({
       target: "user",
-      label: "Copy USRBG banner link",
+      label: "USRBG banner",
       icon: "res://ic_mana_browser_link",
       visible(ctx) {
-        if (!ctx.userId) return false;
-        const cached = checked.get(ctx.userId);
-        return cached ? cached.exists : true;
+        return !!ctx.userId;
       },
-      onPress(ctx) {
-        if (!ctx.userId) return;
-        void getBanner(ctx.userId).then((url) => {
-          if (url) copyBanner(url);
-          else toast("This user has no USRBG banner.");
-        });
-      }
+      children: [
+        {
+          label: "Preview banner",
+          icon: "res://ic_mana_chat_eye",
+          onPress(ctx) {
+            if (ctx.userId) void bannerFor(ctx.userId, "preview");
+          }
+        },
+        {
+          label: "Open banner",
+          icon: "res://ic_mana_browser_link",
+          onPress(ctx) {
+            if (ctx.userId) void bannerFor(ctx.userId, "open");
+          }
+        },
+        {
+          label: "Copy banner link",
+          icon: "res://ic_mana_browser_link",
+          onPress(ctx) {
+            if (ctx.userId) void bannerFor(ctx.userId, "copy");
+          }
+        },
+        {
+          label: "Get your own banner",
+          icon: "res://ic_mana_browser_link",
+          onPress() {
+            openBanner(GET_BANNER);
+          }
+        }
+      ]
     });
   }
   function refreshRegistrations() {

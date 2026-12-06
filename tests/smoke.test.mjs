@@ -4,6 +4,7 @@ import { createPhoenix, flush, loadBundle } from "./harness.mjs";
 
 const bundles = [
     "CallTimer.js",
+    "ChannelSettings.js",
     "FakeDeafen.js",
     "MessageLogger.js",
     "MoveAllVoice.js",

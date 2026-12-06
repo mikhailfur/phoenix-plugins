@@ -80,7 +80,7 @@ const settings = phoenix.settings.define({
         type: "switch",
         title: "Keep history across restarts",
         description: "Save deleted messages and edit history on this device. Turning it off erases what was saved",
-        default: false,
+        default: true,
         onChange: (on) => (on ? save() : erase()),
     },
     daysToKeep: {
@@ -108,6 +108,7 @@ const DAY = 86_400_000;
 const seen = new Map<string, Seen>();
 let account: string | undefined;
 let me: string | undefined;
+let pendingSave = false;
 
 const splitIds = (list: string) => list.split(/[\s,]+/).filter(Boolean);
 
@@ -145,7 +146,14 @@ const lastAt = (entry: Seen) => Math.max(entry.deletedAt ?? 0, ...entry.changes.
 const hasHistory = (entry: Seen) => entry.deletedAt !== undefined || entry.changes.length > 0;
 
 const save = () => {
-    if (!account || !settings.keepAcrossRestarts) return;
+    if (!settings.keepAcrossRestarts) return;
+    if (!account) {
+        // The first edit or delete can land before `me()` resolves. Ask again
+        // and save once bind() knows which account owns this history.
+        pendingSave = true;
+        readAccount();
+        return;
+    }
     const days = Number.isFinite(settings.daysToKeep) ? Math.max(0, Math.floor(settings.daysToKeep)) : 30;
     const cutoff = days > 0 ? Date.now() - days * DAY : 0;
     let rows = [...seen]
@@ -185,7 +193,13 @@ const bind = (id: string | null | undefined) => {
     account = id;
     if (!settings.keepAcrossRestarts) return;
     const rows = phoenix.storage.get<Saved[]>(SAVED + id);
-    if (!Array.isArray(rows)) return;
+    if (!Array.isArray(rows)) {
+        if (pendingSave) {
+            pendingSave = false;
+            save();
+        }
+        return;
+    }
     for (const row of rows) {
         if (!row || typeof row.id !== "string" || seen.has(row.id) || typeof row.content !== "string") continue;
         if (!Array.isArray(row.changes) || !row.changes.every(isChange)) continue;
@@ -200,6 +214,10 @@ const bind = (id: string | null | undefined) => {
             author: row.author,
             message: row.message?.id === row.id ? row.message : undefined,
         });
+    }
+    if (pendingSave) {
+        pendingSave = false;
+        save();
     }
 };
 

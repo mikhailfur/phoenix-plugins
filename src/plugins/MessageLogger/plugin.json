@@ -1,9 +1,12 @@
 {
   "name": "MessageLogger",
   "fileName": "MessageLogger.js",
-  "description": "Keeps deleted messages and edit history, with optional persistence across restarts.",
-  "version": "1.2.0",
+  "description": "Keeps deleted messages, edit history, and removed attachments locally.",
+  "version": "1.3.0",
   "author": "Vendicated, Sunbird contributors, mikhailfur",
-  "permissions": ["gateway", "discord"],
-  "notes": "Deleted messages stay in place in red. History is kept in Phoenix's plugin storage, not on Discord."
+  "permissions": [
+    "gateway",
+    "discord"
+  ],
+  "notes": "History is saved across restarts by default. The first edit or delete can arrive before me() resolves; the plugin retries the save once the account is known."
 }

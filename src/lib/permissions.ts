@@ -45,6 +45,7 @@ export const GROUPS: [string, [number, string][]][] = [
 
 export const NAMES = new Map(GROUPS.flatMap(([, perms]) => perms));
 export const ADMINISTRATOR = 3;
+export const MANAGE_CHANNELS = 4;
 export const VIEW_CHANNEL = 10;
 export const CONNECT = 20;
 export const MOVE_MEMBERS = 24;

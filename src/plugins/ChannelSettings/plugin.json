@@ -1,0 +1,9 @@
+{
+  "name": "ChannelSettings",
+  "fileName": "ChannelSettings.js",
+  "description": "Adds Channel settings to every channel's context menu, including voice channels.",
+  "version": "1.0.0",
+  "author": "mikhailfur",
+  "permissions": ["gateway", "discord"],
+  "notes": "A native-looking page for slowmode, NSFW, bitrate, user limit, video quality, and deletion, plus /channelsettings for free-text name and topic changes. Phoenix exposes no public API for opening its own channel settings modal."
+}
