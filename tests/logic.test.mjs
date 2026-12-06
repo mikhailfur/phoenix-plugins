@@ -232,7 +232,7 @@ test("PermissionsViewer opens your permissions from a channel menu", async () =>
     await flush(30);
 
     assert.equal(env.pages.length, 1);
-    assert.match(env.pages[0].title, /Permissions/);
+    assert.match(env.pages[0].title, /permissions/i);
     const text = env.pages[0].sections
         .map((section) => `${section.title ?? ""}\n${section.text ?? ""}`)
         .join("\n");

@@ -70,7 +70,7 @@
     "name": "PermissionsViewer",
     "file": "PermissionsViewer.js",
     "description": "Shows your permissions in a channel and another member’s permissions from their profile or messages.",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "author": "yuax, Vendicated, mikhailfur",
     "permissions": [
       "gateway"

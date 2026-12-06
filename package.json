@@ -2,7 +2,7 @@
   "name": "phoenix-plugins",
   "private": true,
   "type": "module",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Vencord plugins ported to Discord Phoenix / Sunbird",
   "license": "GPL-3.0-or-later",
   "scripts": {

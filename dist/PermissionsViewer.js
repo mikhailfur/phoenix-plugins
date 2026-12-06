@@ -1,5 +1,5 @@
 // @description Shows your permissions in a channel and another member’s permissions from their profile or messages.
-// @version 1.2.0
+// @version 1.2.1
 // @author yuax, Vendicated, mikhailfur
 // @permissions gateway
 // @license GPL-3.0-or-later
@@ -312,7 +312,7 @@
     }
     return sections.length ? sections : [{ type: "text", title: prefix, text: "No permissions" }];
   };
-  async function show(channelId, user) {
+  async function show(channelId, user, own = false) {
     const found = await loadPermissions(channelId, user.id);
     if (typeof found === "string") {
       phoenix.ui.openPage({
@@ -329,8 +329,8 @@
       username: user.username ?? user.id,
       global_name: user.global_name
     });
-    const title = `Permissions \xB7 ${name}`;
     const channelName = `#${found.channel?.name ?? "channel"}`;
+    const title = own ? `Your permissions \xB7 ${channelName}` : `Permissions \xB7 ${name}`;
     const here = `In ${channelName}`;
     const { permissions } = found;
     const { roles, all, server } = permissions;
@@ -415,7 +415,7 @@ ${copyText}`);
       toast("Your account is not ready yet.");
       return;
     }
-    await show(ctx.channelId, { id: userId });
+    await show(ctx.channelId, { id: userId }, true);
   }
   var messageAction = phoenix.ui.addMessageAction({
     label: "View Permissions",

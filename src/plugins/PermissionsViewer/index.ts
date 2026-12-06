@@ -35,7 +35,11 @@ const grouped = (prefix: string, granted: Granted): Phoenix.PageSection[] => {
     return sections.length ? sections : [{ type: "text", title: prefix, text: "No permissions" }];
 };
 
-async function show(channelId: string, user: { id: string; username?: string; global_name?: string | null }) {
+async function show(
+    channelId: string,
+    user: { id: string; username?: string; global_name?: string | null },
+    own = false,
+) {
     const found = await loadPermissions(channelId, user.id);
     if (typeof found === "string") {
         phoenix.ui.openPage({
@@ -53,8 +57,8 @@ async function show(channelId: string, user: { id: string; username?: string; gl
         username: user.username ?? user.id,
         global_name: user.global_name,
     });
-    const title = `Permissions · ${name}`;
     const channelName = `#${found.channel?.name ?? "channel"}`;
+    const title = own ? `Your permissions · ${channelName}` : `Permissions · ${name}`;
     const here = `In ${channelName}`;
     const { permissions } = found;
     const { roles, all, server } = permissions;
@@ -148,7 +152,7 @@ async function fromChannel(ctx: Phoenix.MenuContext) {
         toast("Your account is not ready yet.");
         return;
     }
-    await show(ctx.channelId, { id: userId });
+    await show(ctx.channelId, { id: userId }, true);
 }
 
 const messageAction = phoenix.ui.addMessageAction({
