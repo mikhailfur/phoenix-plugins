@@ -4,7 +4,6 @@
  */
 
 import { loadUser } from "../../lib/cache";
-import { IMAGE_SVG } from "../../lib/icons";
 import { toast, warn, withTimeout } from "../../lib/util";
 
 const API_ROOT = "https://usrbg.is-hardly.online/usrbg/v2";
