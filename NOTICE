@@ -1,0 +1,43 @@
+This repository contains plugins for Discord Phoenix, loaded by Sunbird.
+
+Upstream projects and provenance
+--------------------------------
+
+Vencord
+  https://github.com/Vendicated/Vencord
+  Copyright Vendicated and contributors.
+  Licensed under GPL-3.0-or-later.
+  USRBG, CallTimer, MessageLogger, ServerInfo, PermissionsViewer, and
+  ShowHiddenThings are ports of the Vencord plugins with the same names.
+
+MoveAllVoice
+  https://github.com/mikhailfur/MoveAllVoice
+  Copyright mikhailfur and contributors.
+  Licensed under GPL-3.0-or-later.
+  The Phoenix port keeps the original behaviour and settings.
+
+Sunbird
+  https://github.com/sunbird-tools/sunbird
+  Copyright Sunbird contributors.
+  Licensed under EUPL-1.2.
+  The TypeScript implementations of MessageLogger, CallTimer, and
+  PermissionsViewer in Sunbird were used as references and adapted to this
+  repository. EUPL-1.2 is compatible with GPL-3.0-or-later for this combined
+  work.
+
+FakeDeafen
+  Original Vencord plugin idea: https://github.com/hyyven/Vencord-FakeDeafen
+  The upstream repository carries no license, so no code was copied from it.
+  The plugin in this repository is a new Phoenix implementation of the same
+  idea: rewrite outgoing voice-state frames, add visible buttons, and keep the
+  local audio path untouched.
+
+USRBG
+  Banner database: https://github.com/AutumnVN/usrbg
+  The banner images belong to their respective users. The plugin only reads
+  the public USRBG endpoint and links to those images.
+
+License
+-------
+
+This repository as a whole is distributed under GPL-3.0-or-later. See LICENSE.

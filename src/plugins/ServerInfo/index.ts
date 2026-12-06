@@ -1,0 +1,246 @@
+/*
+ * Phoenix/Sunbird port. See NOTICE for upstream copyright and licenses.
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import {
+    loadGuildBundle,
+    loadMember,
+    loadRelationships,
+    loadUser,
+    loadUserNames,
+    memberName,
+    sql,
+    type CachedChannel,
+    type CachedRole,
+} from "../../lib/cache";
+import { known } from "../../lib/permissions";
+import {
+    formatDate,
+    pad,
+    plain,
+    snowflakeTime,
+    toast,
+    truncate,
+    warn,
+} from "../../lib/util";
+
+const VERIFICATION = ["None", "Low", "Medium", "High", "Highest"];
+
+const CHANNEL_KINDS: Record<number, string> = {
+    0: "Text",
+    2: "Voice",
+    4: "Categories",
+    5: "Announcements",
+    10: "Announcement threads",
+    11: "Public threads",
+    12: "Private threads",
+    13: "Stage",
+    15: "Forum",
+    16: "Media",
+};
+
+function roleList(roles: CachedRole[] | Record<string, CachedRole> | undefined): CachedRole[] {
+    return (Array.isArray(roles) ? roles : Object.values(roles ?? {}))
+        .filter((role) => !!role?.id)
+        .sort((left, right) => right.position - left.position);
+}
+
+function channelSummary(channels: CachedChannel[]) {
+    const counts = new Map<string, number>();
+    for (const channel of channels) {
+        const kind = CHANNEL_KINDS[channel.type] ?? `Other (${channel.type})`;
+        counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    }
+    return [...counts].map(([kind, count]) => `${kind}: ${count}`).join("\n") || "No cached channels.";
+}
+
+async function friendIds(guildId: string): Promise<{ friends: string[]; blocked: string[] }> {
+    const [relationships, memberRows] = await Promise.all([
+        loadRelationships(),
+        sql<{ k: string }>("SELECT k FROM members WHERE k LIKE ?", `${pad(guildId)}:%`),
+    ]);
+    const members = new Set(memberRows.map((row) => row.k.split(":")[1]?.replace(/^0+/, "") ?? ""));
+    const friends: string[] = [];
+    const blocked: string[] = [];
+    for (const relationship of relationships) {
+        const id = relationship.user_id ?? relationship.id;
+        if (!members.has(id)) continue;
+        if (relationship.type === 1) friends.push(id);
+        else if (relationship.type === 2) blocked.push(id);
+    }
+    return { friends, blocked };
+}
+
+async function show(guildId: string) {
+    const bundle = await loadGuildBundle(guildId);
+    if (!bundle) {
+        toast("This server is not in Phoenix's cache yet.");
+        return;
+    }
+    const properties = bundle.guild.properties ?? {};
+    const [owner, myMember, relationships] = await Promise.all([
+        properties.owner_id ? loadUser(properties.owner_id) : undefined,
+        phoenix.discord
+            .me()
+            .then((user) => (user?.id ? loadMember(guildId, user.id) : undefined))
+            .catch(() => undefined),
+        friendIds(guildId).catch(() => ({ friends: [], blocked: [] })),
+    ]);
+
+    const names = await loadUserNames([...relationships.friends, ...relationships.blocked]).catch(
+        () => new Map(),
+    );
+    const person = (id: string) => {
+        const user = names.get(id);
+        return user ? memberName(undefined, user) : id;
+    };
+
+    const roles = roleList(bundle.guild.roles);
+    const everyone = roles.find((role) => role.id === guildId);
+    const realRoles = roles.filter((role) => role.id !== guildId);
+    const memberCount = await sql<{ n: number }>(
+        "SELECT count(*) AS n FROM members WHERE k LIKE ?",
+        `${pad(guildId)}:%`,
+    )
+        .then((rows) => Number(rows[0]?.n ?? 0))
+        .catch(() => 0);
+
+    const title = `Server Info · ${plain(properties.name)}`;
+    const overview = [
+        `Name: ${plain(properties.name)}`,
+        `ID: ${guildId}`,
+        `Owner: ${owner ? `${memberName(undefined, owner)} (${owner.id})` : plain(properties.owner_id)}`,
+        `Created: ${formatDate(snowflakeTime(guildId))}`,
+        `Joined: ${formatDate(myMember?.joined_at)}`,
+        `Description: ${truncate(plain(properties.description), 500)}`,
+        `Locale: ${plain(properties.preferred_locale)}`,
+        `Verification: ${VERIFICATION[properties.verification_level ?? 0] ?? "?"}`,
+        `Boosts: ${properties.premium_subscription_count ?? 0} (level ${properties.premium_tier ?? 0})`,
+        `Vanity: ${properties.vanity_url_code ? `discord.gg/${properties.vanity_url_code}` : "-"}`,
+        `Cached members: ${memberCount}`,
+        `Roles: ${realRoles.length} + @everyone`,
+        `Emojis: ${bundle.guild.emojis?.length ?? 0}`,
+        `Stickers: ${bundle.guild.stickers?.length ?? 0}`,
+        `Features: ${(properties.features ?? []).join(", ") || "-"}`,
+    ].join("\n");
+
+    const roleText = roles
+        .map((role) => {
+            const label = role.id === guildId ? `${role.name} (everyone)` : role.name;
+            const bits = known(BigInt(role.permissions || "0")).length;
+            return `${label} · position ${role.position} · ${bits} permissions`;
+        })
+        .slice(0, 200)
+        .join("\n");
+
+    const emojiText =
+        (bundle.guild.emojis ?? [])
+            .slice(0, 120)
+            .map((emoji) => `${emoji.animated ? "animated " : ""}:${emoji.name}:`)
+            .join(" · ") || "No cached emojis.";
+    const stickerText =
+        (bundle.guild.stickers ?? [])
+            .slice(0, 80)
+            .map((sticker) => sticker.name)
+            .join(" · ") || "No cached stickers.";
+
+    const sections: Phoenix.PageSection[] = [
+        {
+            type: "buttons",
+            buttons: [
+                {
+                    label: "Copy overview",
+                    icon: "message.actions.copy_text",
+                    onPress() {
+                        phoenix.ui.copy(`${title}\n\n${overview}`);
+                        toast("Copied server info");
+                    },
+                },
+                {
+                    label: "Copy server ID",
+                    onPress() {
+                        phoenix.ui.copy(guildId);
+                        toast("Copied server ID");
+                    },
+                },
+            ],
+        },
+        { type: "text", title: "Overview", text: overview },
+        { type: "text", title: "Channels", text: channelSummary(bundle.channels) },
+        { type: "text", title: `Roles (${roles.length})`, text: roleText || "No cached roles." },
+        { type: "text", title: "Emojis", text: emojiText },
+        { type: "text", title: "Stickers", text: stickerText },
+        {
+            type: "text",
+            title: `Friends in this server (${relationships.friends.length})`,
+            text: relationships.friends.map(person).join(", ") || "None cached.",
+        },
+        {
+            type: "text",
+            title: `Blocked users in this server (${relationships.blocked.length})`,
+            text: relationships.blocked.map(person).join(", ") || "None cached.",
+        },
+        {
+            type: "text",
+            title: "Everyone role",
+            text: everyone
+                ? `${known(BigInt(everyone.permissions || "0")).length} permissions`
+                : "Not cached.",
+        },
+    ];
+    phoenix.ui.openPage({ title, sections });
+}
+
+const menu = phoenix.ui.addMenuAction?.({
+    target: "guild",
+    label: "Server Info",
+    icon: "res://ic_mana_announcements_chat",
+    onPress(ctx) {
+        if (!ctx.guildId) return;
+        show(ctx.guildId).catch((err) => {
+            warn("ServerInfo", "could not open server info", err);
+            toast("Couldn't read this server from the cache");
+        });
+    },
+});
+
+let command: Phoenix.Remover | undefined;
+try {
+    command = phoenix.commands.register({
+        name: "serverinfo",
+        description: "Show information about the current server",
+        icon: "res://ic_mana_announcements_chat",
+        execute(_args, ctx) {
+            const open = ctx.channelId;
+            if (!open) {
+                toast("Open a server channel first.");
+                return;
+            }
+            void (async () => {
+                try {
+                    const rows = await sql<{ k: string }>(
+                        "SELECT k FROM channels WHERE k LIKE ? LIMIT 1",
+                        `%:${pad(open)}`,
+                    );
+                    const guildId = rows[0]?.k.split(":")[0]?.replace(/^0+/, "");
+                    if (!guildId) {
+                        toast("This is not a server channel.");
+                        return;
+                    }
+                    await show(guildId);
+                } catch (err) {
+                    warn("ServerInfo", "command failed", err);
+                    toast("Couldn't read this server from the cache");
+                }
+            })();
+        },
+    });
+} catch (err) {
+    warn("ServerInfo", "commands are not available on this build", err);
+}
+
+phoenix.onUnload(() => {
+    menu?.();
+    command?.();
+});

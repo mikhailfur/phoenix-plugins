@@ -1,0 +1,9 @@
+{
+  "name": "MessageLogger",
+  "fileName": "MessageLogger.js",
+  "description": "Keeps deleted messages and edit history, with optional persistence across restarts.",
+  "version": "1.2.0",
+  "author": "Vendicated, Sunbird contributors, mikhailfur",
+  "permissions": ["gateway", "discord"],
+  "notes": "Deleted messages stay in place in red. History is kept in Phoenix's plugin storage, not on Discord."
+}

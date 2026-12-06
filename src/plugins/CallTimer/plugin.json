@@ -1,0 +1,13 @@
+{
+  "name": "CallTimer",
+  "fileName": "CallTimer.js",
+  "description": "Shows how long you have been in a voice call in the user panel.",
+  "version": "1.1.0",
+  "author": "Vendicated, mikhailfur",
+  "permissions": [
+    "gateway",
+    "discord"
+  ],
+  "platform": "desktop",
+  "notes": "Phoenix exposes a user panel rather than the VC connection menu, so the timer sits above the account row."
+}

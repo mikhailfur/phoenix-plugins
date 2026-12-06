@@ -1,0 +1,9 @@
+{
+  "name": "ServerInfo",
+  "fileName": "ServerInfo.js",
+  "description": "Shows a server's overview, channels, roles, emojis, and which friends or blocked users are in it.",
+  "version": "1.1.0",
+  "author": "Vendicated, Nuckyz, mikhailfur",
+  "permissions": ["gateway", "discord-read"],
+  "notes": "Phoenix has a native page API instead of Vencord's React modal, so the information opens as a scrollable page from the server menu or /serverinfo."
+}

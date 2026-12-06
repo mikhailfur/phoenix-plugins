@@ -1,0 +1,105 @@
+[
+  {
+    "id": "CallTimer",
+    "name": "CallTimer",
+    "file": "CallTimer.js",
+    "description": "Shows how long you have been in a voice call in the user panel.",
+    "version": "1.1.0",
+    "author": "Vendicated, mikhailfur",
+    "permissions": [
+      "gateway",
+      "discord"
+    ],
+    "platform": "desktop",
+    "notes": "Phoenix exposes a user panel rather than the VC connection menu, so the timer sits above the account row."
+  },
+  {
+    "id": "FakeDeafen",
+    "name": "FakeDeafen",
+    "file": "FakeDeafen.js",
+    "description": "Show Discord that you are deafened or muted while still hearing and speaking in the call.",
+    "version": "1.1.0",
+    "author": "mikhailfur (Phoenix implementation), hyyven (original idea)",
+    "permissions": [
+      "hooks"
+    ],
+    "platform": "desktop",
+    "notes": "Rewrite outgoing op 4 frames, with a visible header and account-row headset button plus Ctrl+Shift+Q."
+  },
+  {
+    "id": "MessageLogger",
+    "name": "MessageLogger",
+    "file": "MessageLogger.js",
+    "description": "Keeps deleted messages and edit history, with optional persistence across restarts.",
+    "version": "1.2.0",
+    "author": "Vendicated, Sunbird contributors, mikhailfur",
+    "permissions": [
+      "gateway",
+      "discord"
+    ],
+    "notes": "Deleted messages stay in place in red. History is kept in Phoenix's plugin storage, not on Discord."
+  },
+  {
+    "id": "MoveAllVoice",
+    "name": "MoveAllVoice",
+    "file": "MoveAllVoice.js",
+    "description": "Move everyone from a voice channel to another one from its context menu or /moveall.",
+    "version": "1.1.0",
+    "author": "mikhailfur",
+    "permissions": [
+      "gateway",
+      "discord"
+    ],
+    "notes": "Desktop context menu and /moveall. Members are seeded with libdiscord's voice_participants command plus READY, GUILD_CREATE, and gateway updates."
+  },
+  {
+    "id": "PermissionsViewer",
+    "name": "PermissionsViewer",
+    "file": "PermissionsViewer.js",
+    "description": "Shows someone's roles, server permissions, and channel overwrites from a message, profile, or user menu.",
+    "version": "1.1.0",
+    "author": "yuax, Vendicated, mikhailfur",
+    "permissions": [
+      "gateway"
+    ],
+    "notes": "Reads Phoenix's local cache only; a member who has never been seen in the member list may need to be opened once."
+  },
+  {
+    "id": "ServerInfo",
+    "name": "ServerInfo",
+    "file": "ServerInfo.js",
+    "description": "Shows a server's overview, channels, roles, emojis, and which friends or blocked users are in it.",
+    "version": "1.1.0",
+    "author": "Vendicated, Nuckyz, mikhailfur",
+    "permissions": [
+      "gateway",
+      "discord-read"
+    ],
+    "notes": "Phoenix has a native page API instead of Vencord's React modal, so the information opens as a scrollable page from the server menu or /serverinfo."
+  },
+  {
+    "id": "ShowHiddenThings",
+    "name": "ShowHiddenThings",
+    "file": "ShowHiddenThings.js",
+    "description": "Shows member timeouts in chat and an “Invites paused” line in server tooltips.",
+    "version": "1.1.0",
+    "author": "Dolfies, Vendicated, mikhailfur",
+    "permissions": [
+      "gateway"
+    ],
+    "notes": "Phoenix has no mod-view API and no React patch targets, so the port keeps the two things the native UI can still expose: timeout status and paused invites."
+  },
+  {
+    "id": "USRBG",
+    "name": "USRBG",
+    "file": "USRBG.js",
+    "description": "Shows community USRBG banners in a profile tab and lets you copy their links.",
+    "version": "1.1.0",
+    "author": "mikhailfur, AutumnVN, katlyn, pylix, TheKodeToad",
+    "permissions": [
+      "http",
+      "gateway"
+    ],
+    "notes": "Phoenix does not expose a hook for replacing profile banner URLs, so this port adds a USRBG tab with the real image and a user-menu copy action instead of patching Discord's banner renderer."
+  }
+]

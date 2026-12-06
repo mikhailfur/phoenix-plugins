@@ -1,0 +1,9 @@
+{
+  "name": "MoveAllVoice",
+  "fileName": "MoveAllVoice.js",
+  "description": "Move everyone from a voice channel to another one from its context menu or /moveall.",
+  "version": "1.1.0",
+  "author": "mikhailfur",
+  "permissions": ["gateway", "discord"],
+  "notes": "Desktop context menu and /moveall. Members are seeded with libdiscord's voice_participants command plus READY, GUILD_CREATE, and gateway updates."
+}

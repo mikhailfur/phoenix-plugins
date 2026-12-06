@@ -1,0 +1,12 @@
+{
+  "name": "FakeDeafen",
+  "fileName": "FakeDeafen.js",
+  "description": "Show Discord that you are deafened or muted while still hearing and speaking in the call.",
+  "version": "1.1.0",
+  "author": "mikhailfur (Phoenix implementation), hyyven (original idea)",
+  "permissions": [
+    "hooks"
+  ],
+  "platform": "desktop",
+  "notes": "Rewrite outgoing op 4 frames, with a visible header and account-row headset button plus Ctrl+Shift+Q."
+}

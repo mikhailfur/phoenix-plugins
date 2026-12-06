@@ -1,0 +1,9 @@
+{
+  "name": "ShowHiddenThings",
+  "fileName": "ShowHiddenThings.js",
+  "description": "Shows member timeouts in chat and an “Invites paused” line in server tooltips.",
+  "version": "1.1.0",
+  "author": "Dolfies, Vendicated, mikhailfur",
+  "permissions": ["gateway"],
+  "notes": "Phoenix has no mod-view API and no React patch targets, so the port keeps the two things the native UI can still expose: timeout status and paused invites."
+}

@@ -1,0 +1,12 @@
+{
+  "name": "USRBG",
+  "fileName": "USRBG.js",
+  "description": "Shows community USRBG banners in a profile tab and lets you copy their links.",
+  "version": "1.1.0",
+  "author": "mikhailfur, AutumnVN, katlyn, pylix, TheKodeToad",
+  "permissions": [
+    "http",
+    "gateway"
+  ],
+  "notes": "Phoenix does not expose a hook for replacing profile banner URLs, so this port adds a USRBG tab with the real image and a user-menu copy action instead of patching Discord's banner renderer."
+}
