@@ -127,6 +127,7 @@ async function loadChannelIndex() {
     const names = new Map<string, string>();
     const guilds = new Map<string, string>();
     const byGuild = new Map<string, { id: string; position: number }[]>();
+    let ok = false;
 
     try {
         const rows = await sql<{
@@ -153,9 +154,13 @@ async function loadChannelIndex() {
             }
             list.push({ id: channelId, position: typeof row.position === "number" ? row.position : 1_000_000 });
         }
+        ok = true;
     } catch (err) {
         warn("MoveAllVoice", "could not read channels from cache", err);
     }
+    // A failed read at startup must not wipe menus built from the previous
+    // successful read; the retry below will try again when the store is up.
+    if (!ok) return;
 
     channelType.clear();
     channelNames.clear();
@@ -648,6 +653,24 @@ function registerMenus() {
     }
 }
 
+let retries = 0;
+
+function retryIndex(delay = 1_500) {
+    if (!alive || voiceChannels.size) return;
+    phoenix
+        .sleep(delay)
+        .then(async () => {
+            if (!alive) return;
+            await loadChannelIndex();
+            if (!alive) return;
+            registerMenus();
+            if (!voiceChannels.size && retries++ < 5) {
+                retryIndex(Math.min(20_000, delay * 2));
+            }
+        })
+        .catch((err) => warn("MoveAllVoice", "could not refresh channels", err));
+}
+
 function refreshIndexSoon() {
     if (indexPending || !alive) return;
     indexPending = true;
@@ -656,7 +679,9 @@ function refreshIndexSoon() {
         .then(async () => {
             if (!alive) return;
             await loadChannelIndex();
+            if (!alive) return;
             registerMenus();
+            if (!voiceChannels.size) retryIndex();
         })
         .catch((err) => warn("MoveAllVoice", "could not refresh channels", err))
         .then(() => {
@@ -711,6 +736,7 @@ async function register() {
     await refreshIdentity();
     if (!alive) return;
     registerMenus();
+    if (!voiceChannels.size) retryIndex();
 
     command = phoenix.commands.register({
         name: "moveall",

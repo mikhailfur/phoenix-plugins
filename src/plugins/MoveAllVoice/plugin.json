@@ -2,11 +2,11 @@
   "name": "MoveAllVoice",
   "fileName": "MoveAllVoice.js",
   "description": "Move everyone from a voice channel to another one from a native submenu or /moveall.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": "mikhailfur",
   "permissions": [
     "gateway",
     "discord"
   ],
-  "notes": "Right-clicking a voice channel opens a native submenu with the other voice channels, so large servers no longer get an unscrollable choose dialog. /moveall falls back to a scrollable page for long lists."
+  "notes": "Right-clicking a voice channel opens a native submenu with the other voice channels. The channel index retries while Phoenix is still hydrating its store, so menus survive a cold start."
 }

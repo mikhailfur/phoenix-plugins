@@ -1,5 +1,5 @@
 // @description Move everyone from a voice channel to another one from a native submenu or /moveall.
-// @version 1.2.0
+// @version 1.2.1
 // @author mikhailfur
 // @permissions gateway discord
 // @license GPL-3.0-or-later
@@ -362,6 +362,7 @@
     const names = /* @__PURE__ */ new Map();
     const guilds = /* @__PURE__ */ new Map();
     const byGuild = /* @__PURE__ */ new Map();
+    let ok = false;
     try {
       const rows = await sql(
         "SELECT k, json_extract(CAST(v AS TEXT), '$.type') AS type, json_extract(CAST(v AS TEXT), '$.name') AS name, json_extract(CAST(v AS TEXT), '$.position') AS position FROM channels"
@@ -382,9 +383,11 @@
         }
         list.push({ id: channelId, position: typeof row.position === "number" ? row.position : 1e6 });
       }
+      ok = true;
     } catch (err) {
       warn("MoveAllVoice", "could not read channels from cache", err);
     }
+    if (!ok) return;
     channelType.clear();
     channelNames.clear();
     channelGuild.clear();
@@ -775,13 +778,28 @@
       if (action) menuActions.push(action);
     }
   }
+  var retries = 0;
+  function retryIndex(delay = 1500) {
+    if (!alive || voiceChannels.size) return;
+    phoenix.sleep(delay).then(async () => {
+      if (!alive) return;
+      await loadChannelIndex();
+      if (!alive) return;
+      registerMenus();
+      if (!voiceChannels.size && retries++ < 5) {
+        retryIndex(Math.min(2e4, delay * 2));
+      }
+    }).catch((err) => warn("MoveAllVoice", "could not refresh channels", err));
+  }
   function refreshIndexSoon() {
     if (indexPending || !alive) return;
     indexPending = true;
     phoenix.sleep(750).then(async () => {
       if (!alive) return;
       await loadChannelIndex();
+      if (!alive) return;
       registerMenus();
+      if (!voiceChannels.size) retryIndex();
     }).catch((err) => warn("MoveAllVoice", "could not refresh channels", err)).then(() => {
       indexPending = false;
     });
@@ -828,6 +846,7 @@
     await refreshIdentity();
     if (!alive) return;
     registerMenus();
+    if (!voiceChannels.size) retryIndex();
     command = phoenix.commands.register({
       name: "moveall",
       description: "Move everyone from your voice channel to another voice channel",
