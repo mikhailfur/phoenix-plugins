@@ -139,15 +139,18 @@
   async function loadUserNames(userIds) {
     const unique = [...new Set(userIds.filter(Boolean))];
     if (!unique.length) return /* @__PURE__ */ new Map();
-    const marks = unique.map(() => "?").join(",");
-    const rows = await sql(
-      `SELECT k, CAST(v AS TEXT) AS v FROM users WHERE k IN (${marks})`,
-      ...unique.map(pad)
-    );
     const out = /* @__PURE__ */ new Map();
-    for (const row of rows) {
-      const user = parseJson(row.v);
-      if (user?.id) out.set(user.id, user);
+    for (let at = 0; at < unique.length; at += 400) {
+      const batch = unique.slice(at, at + 400);
+      const marks = batch.map(() => "?").join(",");
+      const rows = await sql(
+        `SELECT k, CAST(v AS TEXT) AS v FROM users WHERE k IN (${marks})`,
+        ...batch.map(pad)
+      );
+      for (const row of rows) {
+        const user = parseJson(row.v);
+        if (user?.id) out.set(user.id, user);
+      }
     }
     return out;
   }

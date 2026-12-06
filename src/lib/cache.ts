@@ -279,15 +279,19 @@ export async function loadRelationships(): Promise<CachedRelationship[]> {
 export async function loadUserNames(userIds: string[]): Promise<Map<string, CachedUser>> {
     const unique = [...new Set(userIds.filter(Boolean))];
     if (!unique.length) return new Map();
-    const marks = unique.map(() => "?").join(",");
-    const rows = await sql<{ k: string; v: string }>(
-        `SELECT k, CAST(v AS TEXT) AS v FROM users WHERE k IN (${marks})`,
-        ...unique.map(pad),
-    );
     const out = new Map<string, CachedUser>();
-    for (const row of rows) {
-        const user = parseJson<CachedUser>(row.v);
-        if (user?.id) out.set(user.id, user);
+    // SQLite builds here cap host parameters; keep each IN list modest.
+    for (let at = 0; at < unique.length; at += 400) {
+        const batch = unique.slice(at, at + 400);
+        const marks = batch.map(() => "?").join(",");
+        const rows = await sql<{ k: string; v: string }>(
+            `SELECT k, CAST(v AS TEXT) AS v FROM users WHERE k IN (${marks})`,
+            ...batch.map(pad),
+        );
+        for (const row of rows) {
+            const user = parseJson<CachedUser>(row.v);
+            if (user?.id) out.set(user.id, user);
+        }
     }
     return out;
 }
