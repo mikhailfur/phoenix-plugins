@@ -178,7 +178,7 @@
   function registerTab() {
     tab?.();
     tab = void 0;
-    if (!settings.showProfileTab) return;
+    if (!settings.showProfileTab || !phoenix.ui.addProfileTab) return;
     tab = phoenix.ui.addProfileTab({
       title: "USRBG",
       priority: 20,

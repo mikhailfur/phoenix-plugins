@@ -158,7 +158,7 @@ async function renderTab(ctx: Phoenix.ProfileContext): Promise<Phoenix.ProfileBl
 function registerTab() {
     tab?.();
     tab = undefined;
-    if (!settings.showProfileTab) return;
+    if (!settings.showProfileTab || !phoenix.ui.addProfileTab) return;
     tab = phoenix.ui.addProfileTab({
         title: "USRBG",
         priority: 20,
